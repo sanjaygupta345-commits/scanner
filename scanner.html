@@ -1,0 +1,701 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Document Scanner</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: #f5f5f4;
+    color: #1a1a1a;
+    min-height: 100vh;
+    padding: 24px;
+  }
+  .container {
+    max-width: 1100px;
+    margin: 0 auto;
+  }
+  header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 24px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid #e5e5e4;
+  }
+  h1 {
+    font-size: 22px;
+    font-weight: 500;
+  }
+  .page-count {
+    font-size: 14px;
+    color: #666;
+  }
+  .toolbar {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 24px;
+    padding: 16px;
+    background: #fff;
+    border: 1px solid #e5e5e4;
+    border-radius: 12px;
+  }
+  button {
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 500;
+    padding: 9px 16px;
+    border-radius: 8px;
+    border: 1px solid #d4d4d2;
+    background: #fff;
+    cursor: pointer;
+    transition: all 0.15s;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  button:hover:not(:disabled) {
+    background: #f5f5f4;
+    border-color: #a8a8a4;
+  }
+  button:active:not(:disabled) { transform: scale(0.98); }
+  button:disabled { opacity: 0.4; cursor: not-allowed; }
+  button.primary {
+    background: #1a1a1a;
+    color: #fff;
+    border-color: #1a1a1a;
+  }
+  button.primary:hover:not(:disabled) {
+    background: #333;
+    border-color: #333;
+  }
+  button.danger { color: #c0392b; }
+  button.danger:hover:not(:disabled) {
+    background: #fdeaea;
+    border-color: #e8a8a3;
+  }
+
+  .camera-section {
+    background: #fff;
+    border: 1px solid #e5e5e4;
+    border-radius: 12px;
+    padding: 16px;
+    margin-bottom: 24px;
+    display: none;
+  }
+  .camera-section.active { display: block; }
+  .camera-wrap {
+    position: relative;
+    background: #000;
+    border-radius: 8px;
+    overflow: hidden;
+    margin-bottom: 12px;
+    aspect-ratio: 4/3;
+  }
+  video {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .camera-actions {
+    display: flex;
+    gap: 8px;
+    justify-content: center;
+  }
+
+  .pages-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 16px;
+  }
+  .page-card {
+    background: #fff;
+    border: 1px solid #e5e5e4;
+    border-radius: 12px;
+    overflow: hidden;
+    transition: all 0.15s;
+    position: relative;
+  }
+  .page-card:hover { border-color: #a8a8a4; }
+  .page-thumb {
+    width: 100%;
+    aspect-ratio: 3/4;
+    object-fit: cover;
+    background: #f5f5f4;
+    cursor: move;
+    display: block;
+  }
+  .page-info {
+    padding: 10px 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-top: 1px solid #f0f0ef;
+    font-size: 13px;
+  }
+  .page-num {
+    color: #666;
+    font-weight: 500;
+  }
+  .page-actions {
+    display: flex;
+    gap: 4px;
+  }
+  .icon-btn {
+    padding: 4px;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    border-radius: 4px;
+    color: #666;
+    width: 26px;
+    height: 26px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .icon-btn:hover { background: #f0f0ef; color: #1a1a1a; }
+  .icon-btn.delete:hover { background: #fdeaea; color: #c0392b; }
+
+  .empty {
+    text-align: center;
+    padding: 60px 24px;
+    background: #fff;
+    border: 2px dashed #d4d4d2;
+    border-radius: 12px;
+    color: #888;
+  }
+  .empty-icon { font-size: 40px; margin-bottom: 12px; opacity: 0.5; }
+  .empty p { font-size: 15px; margin-bottom: 6px; }
+  .empty .hint { font-size: 13px; color: #aaa; }
+
+  .controls-row {
+    display: flex;
+    gap: 16px;
+    align-items: center;
+    margin-top: 12px;
+    padding: 12px;
+    background: #fafaf9;
+    border-radius: 8px;
+    flex-wrap: wrap;
+  }
+  .control-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+  }
+  .control-group label {
+    color: #555;
+    white-space: nowrap;
+  }
+  select {
+    font-family: inherit;
+    font-size: 13px;
+    padding: 6px 10px;
+    border: 1px solid #d4d4d2;
+    border-radius: 6px;
+    background: #fff;
+    cursor: pointer;
+  }
+  input[type="checkbox"] {
+    width: 16px;
+    height: 16px;
+    cursor: pointer;
+  }
+
+  .modal {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.85);
+    z-index: 100;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+  }
+  .modal.active { display: flex; }
+  .modal img {
+    max-width: 100%;
+    max-height: 90vh;
+    border-radius: 8px;
+  }
+  .modal-close {
+    position: absolute;
+    top: 20px;
+    right: 20px;
+    background: rgba(255,255,255,0.15);
+    color: #fff;
+    border: none;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    font-size: 20px;
+    cursor: pointer;
+  }
+
+  .dragging { opacity: 0.4; }
+  .drag-over { border-color: #1a1a1a !important; border-width: 2px; }
+
+  .status {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #1a1a1a;
+    color: #fff;
+    padding: 10px 18px;
+    border-radius: 8px;
+    font-size: 14px;
+    opacity: 0;
+    transition: opacity 0.2s;
+    pointer-events: none;
+    z-index: 200;
+  }
+  .status.show { opacity: 1; }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>Document Scanner</h1>
+    <span class="page-count" id="pageCount">0 pages</span>
+  </header>
+
+  <div class="toolbar">
+    <button class="primary" id="btnCamera">📷 Use camera</button>
+    <button id="btnUpload">📁 Add from files</button>
+    <input type="file" id="fileInput" accept="image/*" multiple style="display:none">
+    <div style="flex:1"></div>
+    <button id="btnExport" disabled>⬇ Export PDF</button>
+    <button class="danger" id="btnClear" disabled>Clear all</button>
+  </div>
+
+  <div class="camera-section" id="cameraSection">
+    <div class="camera-wrap">
+      <video id="video" autoplay playsinline></video>
+    </div>
+    <div class="camera-actions">
+      <button class="primary" id="btnCapture">📸 Capture page</button>
+      <button id="btnSwitchCam">🔄 Switch camera</button>
+      <button id="btnCloseCam">Close camera</button>
+    </div>
+    <div class="controls-row">
+      <div class="control-group">
+        <label>Filter:</label>
+        <select id="filterMode">
+          <option value="none">Original</option>
+          <option value="enhance" selected>Enhance</option>
+          <option value="bw">Black & white</option>
+          <option value="grayscale">Grayscale</option>
+        </select>
+      </div>
+      <div class="control-group">
+        <input type="checkbox" id="autoCapture">
+        <label for="autoCapture">Auto-add after capture</label>
+      </div>
+    </div>
+  </div>
+
+  <div id="pagesContainer">
+    <div class="empty" id="emptyState">
+      <div class="empty-icon">📄</div>
+      <p>No pages yet</p>
+      <p class="hint">Use camera or add files to start scanning</p>
+    </div>
+    <div class="pages-grid" id="pagesGrid" style="display:none"></div>
+  </div>
+
+  <div class="controls-row" id="exportControls" style="display:none">
+    <div class="control-group">
+      <label>Page size:</label>
+      <select id="pageSize">
+        <option value="a4" selected>A4</option>
+        <option value="letter">Letter</option>
+        <option value="legal">Legal</option>
+        <option value="fit">Fit to image</option>
+      </select>
+    </div>
+    <div class="control-group">
+      <label>Orientation:</label>
+      <select id="orientation">
+        <option value="auto" selected>Auto</option>
+        <option value="portrait">Portrait</option>
+        <option value="landscape">Landscape</option>
+      </select>
+    </div>
+    <div class="control-group">
+      <label>Quality:</label>
+      <select id="quality">
+        <option value="0.7">Smaller file</option>
+        <option value="0.85" selected>Balanced</option>
+        <option value="0.95">High quality</option>
+      </select>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="modal">
+  <button class="modal-close" id="modalClose">×</button>
+  <img id="modalImg">
+</div>
+
+<div class="status" id="status"></div>
+
+<script>
+  const pages = [];
+  let stream = null;
+  let currentFacingMode = 'environment';
+  let dragSrc = null;
+
+  const $ = id => document.getElementById(id);
+  const video = $('video');
+  const pagesGrid = $('pagesGrid');
+  const emptyState = $('emptyState');
+  const cameraSection = $('cameraSection');
+  const exportControls = $('exportControls');
+
+  function showStatus(msg) {
+    const s = $('status');
+    s.textContent = msg;
+    s.classList.add('show');
+    clearTimeout(s._t);
+    s._t = setTimeout(() => s.classList.remove('show'), 2000);
+  }
+
+  function updateUI() {
+    $('pageCount').textContent = pages.length + (pages.length === 1 ? ' page' : ' pages');
+    const has = pages.length > 0;
+    $('btnExport').disabled = !has;
+    $('btnClear').disabled = !has;
+    emptyState.style.display = has ? 'none' : 'block';
+    pagesGrid.style.display = has ? 'grid' : 'none';
+    exportControls.style.display = has ? 'flex' : 'none';
+  }
+
+  function applyFilter(canvas, mode) {
+    if (mode === 'none') return canvas;
+    const ctx = canvas.getContext('2d');
+    const data = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    const d = data.data;
+    if (mode === 'grayscale') {
+      for (let i = 0; i < d.length; i += 4) {
+        const g = 0.299 * d[i] + 0.587 * d[i+1] + 0.114 * d[i+2];
+        d[i] = d[i+1] = d[i+2] = g;
+      }
+    } else if (mode === 'bw') {
+      // Adaptive threshold using local mean
+      let sum = 0;
+      for (let i = 0; i < d.length; i += 4) {
+        sum += 0.299 * d[i] + 0.587 * d[i+1] + 0.114 * d[i+2];
+      }
+      const mean = sum / (d.length / 4);
+      const threshold = mean * 0.92;
+      for (let i = 0; i < d.length; i += 4) {
+        const g = 0.299 * d[i] + 0.587 * d[i+1] + 0.114 * d[i+2];
+        const v = g > threshold ? 255 : 0;
+        d[i] = d[i+1] = d[i+2] = v;
+      }
+    } else if (mode === 'enhance') {
+      // Boost contrast and brightness, slight desaturation toward white background
+      const contrast = 1.35;
+      const brightness = 15;
+      for (let i = 0; i < d.length; i += 4) {
+        for (let c = 0; c < 3; c++) {
+          let v = d[i+c];
+          v = ((v - 128) * contrast) + 128 + brightness;
+          d[i+c] = Math.max(0, Math.min(255, v));
+        }
+      }
+    }
+    ctx.putImageData(data, 0, 0);
+    return canvas;
+  }
+
+  function addPage(dataUrl) {
+    const id = Date.now() + '-' + Math.random().toString(36).slice(2, 8);
+    pages.push({ id, dataUrl });
+    renderPages();
+    updateUI();
+  }
+
+  function renderPages() {
+    pagesGrid.innerHTML = '';
+    pages.forEach((p, idx) => {
+      const card = document.createElement('div');
+      card.className = 'page-card';
+      card.draggable = true;
+      card.dataset.id = p.id;
+      card.innerHTML = `
+        <img class="page-thumb" src="${p.dataUrl}" alt="Page ${idx+1}">
+        <div class="page-info">
+          <span class="page-num">Page ${idx+1}</span>
+          <div class="page-actions">
+            <button class="icon-btn" title="Move up" data-act="up">↑</button>
+            <button class="icon-btn" title="Move down" data-act="down">↓</button>
+            <button class="icon-btn" title="Rotate" data-act="rotate">⟳</button>
+            <button class="icon-btn delete" title="Delete" data-act="del">×</button>
+          </div>
+        </div>
+      `;
+      card.querySelector('.page-thumb').onclick = () => openModal(p.dataUrl);
+      card.querySelectorAll('button[data-act]').forEach(b => {
+        b.onclick = e => {
+          e.stopPropagation();
+          handleAction(p.id, b.dataset.act);
+        };
+      });
+
+      card.addEventListener('dragstart', e => {
+        dragSrc = p.id;
+        card.classList.add('dragging');
+        e.dataTransfer.effectAllowed = 'move';
+      });
+      card.addEventListener('dragend', () => card.classList.remove('dragging'));
+      card.addEventListener('dragover', e => {
+        e.preventDefault();
+        card.classList.add('drag-over');
+      });
+      card.addEventListener('dragleave', () => card.classList.remove('drag-over'));
+      card.addEventListener('drop', e => {
+        e.preventDefault();
+        card.classList.remove('drag-over');
+        if (dragSrc && dragSrc !== p.id) movePage(dragSrc, p.id);
+      });
+
+      pagesGrid.appendChild(card);
+    });
+  }
+
+  function handleAction(id, act) {
+    const idx = pages.findIndex(p => p.id === id);
+    if (idx === -1) return;
+    if (act === 'del') {
+      pages.splice(idx, 1);
+      renderPages(); updateUI();
+    } else if (act === 'up' && idx > 0) {
+      [pages[idx-1], pages[idx]] = [pages[idx], pages[idx-1]];
+      renderPages(); updateUI();
+    } else if (act === 'down' && idx < pages.length - 1) {
+      [pages[idx+1], pages[idx]] = [pages[idx], pages[idx+1]];
+      renderPages(); updateUI();
+    } else if (act === 'rotate') {
+      rotatePage(idx);
+    }
+  }
+
+  function rotatePage(idx) {
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement('canvas');
+      c.width = img.height;
+      c.height = img.width;
+      const ctx = c.getContext('2d');
+      ctx.translate(c.width / 2, c.height / 2);
+      ctx.rotate(Math.PI / 2);
+      ctx.drawImage(img, -img.width / 2, -img.height / 2);
+      pages[idx].dataUrl = c.toDataURL('image/jpeg', 0.92);
+      renderPages();
+    };
+    img.src = pages[idx].dataUrl;
+  }
+
+  function movePage(srcId, destId) {
+    const srcIdx = pages.findIndex(p => p.id === srcId);
+    const destIdx = pages.findIndex(p => p.id === destId);
+    if (srcIdx === -1 || destIdx === -1) return;
+    const [moved] = pages.splice(srcIdx, 1);
+    pages.splice(destIdx, 0, moved);
+    renderPages(); updateUI();
+  }
+
+  function openModal(src) {
+    $('modalImg').src = src;
+    $('modal').classList.add('active');
+  }
+  $('modalClose').onclick = () => $('modal').classList.remove('active');
+  $('modal').onclick = e => { if (e.target.id === 'modal') $('modal').classList.remove('active'); };
+
+  // Camera
+  async function startCamera() {
+    try {
+      if (stream) stream.getTracks().forEach(t => t.stop());
+      stream = await navigator.mediaDevices.getUserMedia({
+        video: {
+          facingMode: currentFacingMode,
+          width: { ideal: 1920 },
+          height: { ideal: 1080 }
+        }
+      });
+      video.srcObject = stream;
+      cameraSection.classList.add('active');
+    } catch (err) {
+      alert('Could not access camera: ' + err.message + '\n\nYou can still add pages from files.');
+    }
+  }
+
+  function stopCamera() {
+    if (stream) {
+      stream.getTracks().forEach(t => t.stop());
+      stream = null;
+    }
+    video.srcObject = null;
+    cameraSection.classList.remove('active');
+  }
+
+  function capturePage() {
+    if (!stream) return;
+    const c = document.createElement('canvas');
+    c.width = video.videoWidth;
+    c.height = video.videoHeight;
+    c.getContext('2d').drawImage(video, 0, 0);
+    applyFilter(c, $('filterMode').value);
+    addPage(c.toDataURL('image/jpeg', 0.92));
+    showStatus('Page ' + pages.length + ' added');
+  }
+
+  $('btnCamera').onclick = startCamera;
+  $('btnCloseCam').onclick = stopCamera;
+  $('btnCapture').onclick = capturePage;
+  $('btnSwitchCam').onclick = () => {
+    currentFacingMode = currentFacingMode === 'environment' ? 'user' : 'environment';
+    startCamera();
+  };
+
+  // File upload
+  $('btnUpload').onclick = () => $('fileInput').click();
+  $('fileInput').onchange = async e => {
+    const files = Array.from(e.target.files);
+    for (const f of files) {
+      if (!f.type.startsWith('image/')) continue;
+      await new Promise(res => {
+        const reader = new FileReader();
+        reader.onload = ev => {
+          const img = new Image();
+          img.onload = () => {
+            const c = document.createElement('canvas');
+            c.width = img.width;
+            c.height = img.height;
+            c.getContext('2d').drawImage(img, 0, 0);
+            applyFilter(c, $('filterMode').value);
+            addPage(c.toDataURL('image/jpeg', 0.92));
+            res();
+          };
+          img.src = ev.target.result;
+        };
+        reader.readAsDataURL(f);
+      });
+    }
+    $('fileInput').value = '';
+    showStatus(files.length + ' image(s) added');
+  };
+
+  // Clear
+  $('btnClear').onclick = () => {
+    if (confirm('Remove all ' + pages.length + ' pages?')) {
+      pages.length = 0;
+      renderPages(); updateUI();
+    }
+  };
+
+  // Export PDF
+  $('btnExport').onclick = async () => {
+    if (pages.length === 0) return;
+    const { jsPDF } = window.jspdf;
+    const sizeMap = { a4: [210, 297], letter: [216, 279], legal: [216, 356] };
+    const sizeChoice = $('pageSize').value;
+    const orientChoice = $('orientation').value;
+    const quality = parseFloat($('quality').value);
+
+    showStatus('Building PDF...');
+    let doc;
+    
+    for (let i = 0; i < pages.length; i++) {
+      const img = await loadImage(pages[i].dataUrl);
+      let pageW, pageH, orient;
+
+      if (sizeChoice === 'fit') {
+        const ratio = img.width / img.height;
+        // Use mm at ~150 DPI equivalent
+        const baseW = 210;
+        if (ratio >= 1) {
+          pageW = baseW;
+          pageH = baseW / ratio;
+          orient = 'landscape';
+        } else {
+          pageH = 297;
+          pageW = 297 * ratio;
+          orient = 'portrait';
+        }
+      } else {
+        const [w, h] = sizeMap[sizeChoice];
+        if (orientChoice === 'auto') {
+          orient = img.width > img.height ? 'landscape' : 'portrait';
+        } else {
+          orient = orientChoice;
+        }
+        pageW = orient === 'portrait' ? w : h;
+        pageH = orient === 'portrait' ? h : w;
+      }
+
+      if (i === 0) {
+        doc = new jsPDF({ orientation: orient, unit: 'mm', format: sizeChoice === 'fit' ? [pageW, pageH] : sizeChoice });
+      } else {
+        if (sizeChoice === 'fit') {
+          doc.addPage([pageW, pageH], orient);
+        } else {
+          doc.addPage(sizeChoice, orient);
+        }
+      }
+
+      // Fit image inside page with margins
+      const margin = sizeChoice === 'fit' ? 0 : 10;
+      const availW = pageW - margin * 2;
+      const availH = pageH - margin * 2;
+      const imgRatio = img.width / img.height;
+      const availRatio = availW / availH;
+      let drawW, drawH;
+      if (imgRatio > availRatio) {
+        drawW = availW;
+        drawH = availW / imgRatio;
+      } else {
+        drawH = availH;
+        drawW = availH * imgRatio;
+      }
+      const x = (pageW - drawW) / 2;
+      const y = (pageH - drawH) / 2;
+
+      // Re-encode at chosen quality
+      const c = document.createElement('canvas');
+      c.width = img.width;
+      c.height = img.height;
+      c.getContext('2d').drawImage(img, 0, 0);
+      const compressed = c.toDataURL('image/jpeg', quality);
+      doc.addImage(compressed, 'JPEG', x, y, drawW, drawH);
+    }
+
+    const ts = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
+    doc.save('scan-' + ts + '.pdf');
+    showStatus('PDF saved');
+  };
+
+  function loadImage(src) {
+    return new Promise(res => {
+      const img = new Image();
+      img.onload = () => res(img);
+      img.src = src;
+    });
+  }
+
+  updateUI();
+
+  window.addEventListener('beforeunload', () => {
+    if (stream) stream.getTracks().forEach(t => t.stop());
+  });
+</script>
+</body>
+</html>
